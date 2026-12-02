@@ -129,9 +129,13 @@ test('Ride Link: 前のボットと同じスクリプト・引数を作る', () 
   assert.ok(!go('ridelink', 'user', 'info', { id: 'kaze' }, { env: {} }).error);
 });
 
-test('シフト管理・お手本: script と run', () => {
-  assert.deepEqual(go('shift', null, 'logs', { service: 'api' }).args, ['api', '30m']);
+test('シフト管理・お手本: run', () => {
+  assert.deepEqual(go('shift', null, 'logs', {}).args, ['30m', 'shift']);
+  assert.deepEqual(go('shift', null, 'logs', { since: '2h', service: 'tunnel' }).args, ['2h', 'tunnel']);
   assert.ok(go('shift', null, 'logs', { service: 'a b' }).error);
+  assert.deepEqual(go('shift', null, 'backup').run, [
+    ['docker', 'compose', 'exec', '-T', 'shift', 'node', 'scripts/backup.cjs']
+  ]);
   const up = go('mini', null, 'update');
   assert.deepEqual(up.run, [
     ['git', 'pull', '--ff-only'],
