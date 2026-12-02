@@ -1,0 +1,16 @@
+{
+  "projects": [
+    {
+      "id": "ridelink",
+      "name": "Ride Link",
+      "path": "~/ridelink",
+      "channel": ""
+    },
+    {
+      "id": "shift",
+      "name": "シフト管理",
+      "path": "~/komeda/shift-kanri-app",
+      "channel": ""
+    }
+  ]
+}

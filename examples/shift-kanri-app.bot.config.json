@@ -1,0 +1,91 @@
+{
+  "name": "シフト管理",
+  "healthUrl": "http://localhost:8081/api/health",
+  "watchMinutes": 5,
+  "scripts": "scripts",
+  "commands": [
+    {
+      "name": "status",
+      "description": "サーバーの状態（動いているか）を見る",
+      "title": "状態",
+      "script": "ps",
+      "quiet": true,
+      "limit": 2
+    },
+    {
+      "name": "start",
+      "description": "アプリを起動する（止まっているとき・調子が悪いとき）",
+      "title": "起動（作り直して起動）",
+      "script": "up",
+      "role": "start",
+      "write": true,
+      "limit": 20
+    },
+    {
+      "name": "update",
+      "description": "GitHub から最新を取ってきて、作り直して起動する",
+      "title": "更新（GitHub から最新を取って起動）",
+      "script": "update",
+      "winArgs": ["nopause"],
+      "role": "update",
+      "confirm": true,
+      "write": true,
+      "limit": 30
+    },
+    {
+      "name": "stop",
+      "description": "アプリを止める（データは消えない）",
+      "title": "停止",
+      "script": "down",
+      "role": "stop",
+      "confirm": true,
+      "write": true,
+      "limit": 5
+    },
+    {
+      "name": "backup",
+      "description": "データベースのバックアップを取る",
+      "title": "バックアップ",
+      "script": "backup",
+      "winArgs": ["nopause"],
+      "write": true,
+      "limit": 20
+    },
+    {
+      "name": "migrate",
+      "description": "データベースを最新の形にする（ふだんは起動のときに自動）",
+      "title": "データベースの更新",
+      "script": "migrate",
+      "confirm": true,
+      "write": true,
+      "limit": 10
+    },
+    {
+      "name": "logs",
+      "description": "ログを見る（自分にだけ表示）",
+      "title": "ログ",
+      "script": "logs",
+      "quiet": true,
+      "limit": 2,
+      "options": [
+        {
+          "name": "service",
+          "description": "どれのログか（docker compose のサービスの名前。ふつうは app）",
+          "default": "app",
+          "maxLength": 30,
+          "pattern": "^[a-z0-9_-]{1,30}$",
+          "error": "サービスの名前は小文字の英数字・_・- で書いてください"
+        },
+        {
+          "name": "since",
+          "description": "どれくらい前から（30m・2h・1d など。ふつうは 30m）",
+          "maxLength": 4,
+          "pattern": "^\\d{1,3}[mhd]$",
+          "error": "since は 30m・2h・1d のように書いてください",
+          "default": "30m"
+        }
+      ],
+      "args": ["{service}", "{since}"]
+    }
+  ]
+}

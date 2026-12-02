@@ -1,0 +1,6 @@
+node_modules/
+.node/
+.env
+bot.config.json
+bot.log
+bot.pid
