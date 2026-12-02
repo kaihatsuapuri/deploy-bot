@@ -1,42 +1,53 @@
 {
   "name": "シフト管理",
-  "healthUrl": "http://localhost:8081/api/health",
+  "healthUrl": "http://localhost:${SHIFT_PORT}${BASE_PATH}/api/status",
   "watchMinutes": 5,
-  "scripts": "scripts",
   "commands": [
     {
       "name": "status",
-      "description": "サーバーの状態（動いているか）を見る",
+      "description": "動いているか（docker compose ps）",
       "title": "状態",
-      "script": "ps",
+      "run": ["docker", "compose", "ps"],
       "quiet": true,
       "limit": 2
-    },
-    {
-      "name": "start",
-      "description": "アプリを起動する（止まっているとき・調子が悪いとき）",
-      "title": "起動（作り直して起動）",
-      "script": "up",
-      "role": "start",
-      "write": true,
-      "limit": 20
     },
     {
       "name": "update",
       "description": "GitHub から最新を取ってきて、作り直して起動する",
       "title": "更新（GitHub から最新を取って起動）",
-      "script": "update",
-      "winArgs": ["nopause"],
+      "run": [
+        ["git", "pull", "--ff-only"],
+        ["docker", "compose", "build"],
+        ["docker", "compose", "up", "-d", "--remove-orphans"]
+      ],
       "role": "update",
       "confirm": true,
       "write": true,
       "limit": 30
     },
     {
+      "name": "start",
+      "description": "起動する（止まっているとき）",
+      "title": "起動",
+      "run": ["docker", "compose", "up", "-d"],
+      "role": "start",
+      "write": true,
+      "limit": 15
+    },
+    {
+      "name": "restart",
+      "description": "起動し直す（調子が悪いとき）",
+      "title": "起動し直し",
+      "run": ["docker", "compose", "restart", "shift"],
+      "confirm": true,
+      "write": true,
+      "limit": 5
+    },
+    {
       "name": "stop",
-      "description": "アプリを止める（データは消えない）",
+      "description": "止める（データは消えない）",
       "title": "停止",
-      "script": "down",
+      "run": ["docker", "compose", "stop"],
       "role": "stop",
       "confirm": true,
       "write": true,
@@ -44,19 +55,9 @@
     },
     {
       "name": "backup",
-      "description": "データベースのバックアップを取る",
+      "description": "データベースのバックアップを取る（data/backup/shift-日付.db）",
       "title": "バックアップ",
-      "script": "backup",
-      "winArgs": ["nopause"],
-      "write": true,
-      "limit": 20
-    },
-    {
-      "name": "migrate",
-      "description": "データベースを最新の形にする（ふだんは起動のときに自動）",
-      "title": "データベースの更新",
-      "script": "migrate",
-      "confirm": true,
+      "run": ["docker", "compose", "exec", "-T", "shift", "node", "scripts/backup.cjs"],
       "write": true,
       "limit": 10
     },
@@ -64,28 +65,31 @@
       "name": "logs",
       "description": "ログを見る（自分にだけ表示）",
       "title": "ログ",
-      "script": "logs",
+      "run": ["docker", "compose", "logs", "--no-color", "--tail", "200", "--since"],
+      "args": ["{since}", "{service}"],
       "quiet": true,
       "limit": 2,
       "options": [
         {
-          "name": "service",
-          "description": "どれのログか（docker compose のサービスの名前。ふつうは app）",
-          "default": "app",
-          "maxLength": 30,
-          "pattern": "^[a-z0-9_-]{1,30}$",
-          "error": "サービスの名前は小文字の英数字・_・- で書いてください"
-        },
-        {
           "name": "since",
-          "description": "どれくらい前から（30m・2h・1d など。ふつうは 30m）",
+          "description": "どれくらい前から（30m・2h・1d など）",
           "maxLength": 4,
           "pattern": "^\\d{1,3}[mhd]$",
-          "error": "since は 30m・2h・1d のように書いてください",
+          "error": "30m・2h・1d のように書いてください",
           "default": "30m"
+        },
+        {
+          "name": "service",
+          "description": "どれのログか（ふつうはアプリ）",
+          "choices": [
+            { "name": "アプリ", "value": "shift" },
+            { "name": "トンネル", "value": "tunnel" }
+          ],
+          "pattern": "^(shift|tunnel)$",
+          "error": "アプリ（shift）かトンネル（tunnel）を選んでください",
+          "default": "shift"
         }
-      ],
-      "args": ["{service}", "{since}"]
+      ]
     }
   ]
 }

@@ -17,7 +17,7 @@ Discord から、いくつものプロジェクトの更新・起動・停止・
 | `commands.mjs` | 設定を確かめる・Discord のコマンドの形にする・引数を作る（Discord なしで試せる） |
 | `start.sh`・`start.bat` | 起動（落ちたら起動し直す・Node.js がなければ入れる） |
 | `bot.config.example.json` | ボットの設定のお手本（受けもつプロジェクト） |
-| `examples/` | プロジェクトのコマンドの設定のお手本（`project.bot.config.json`: git pull ＋ docker compose、`ridelink.bot.config.json`・`shift-kanri-app.bot.config.json`: scripts/ を動かす） |
+| `examples/` | プロジェクトのコマンドの設定のお手本（`project.bot.config.json`・`shift-kanri-app.bot.config.json`: git pull ＋ docker compose、`ridelink.bot.config.json`: scripts/ を動かす） |
 | `test/` | `npm test` |
 
 ## ボットの設定（このフォルダの bot.config.json）
