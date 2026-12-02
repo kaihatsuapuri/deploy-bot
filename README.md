@@ -16,6 +16,7 @@ Discord から、いくつものプロジェクトの更新・起動・停止・
 | `index.mjs` | ボット本体（Discord・動かす・見守り） |
 | `commands.mjs` | 設定を確かめる・Discord のコマンドの形にする・引数を作る（Discord なしで試せる） |
 | `start.sh`・`start.bat` | 起動（落ちたら起動し直す・Node.js がなければ入れる） |
+| `.env.example` | ボットの .env のお手本（Discord のトークン・ID） |
 | `bot.config.example.json` | ボットの設定のお手本（受けもつプロジェクト） |
 | `examples/` | プロジェクトのコマンドの設定のお手本（`project.bot.config.json`・`shift-kanri-app.bot.config.json`: git pull ＋ docker compose、`ridelink.bot.config.json`: scripts/ を動かす） |
 | `test/` | `npm test` |
@@ -112,7 +113,7 @@ Discord から、いくつものプロジェクトの更新・起動・停止・
 3. **自分の Discord サーバーに入れる**: 左の「OAuth2」→「URL Generator」→ Scopes に `bot` と `applications.commands`、Bot Permissions に `View Channels`・`Send Messages`・`Attach Files` → 下の URL を開いて、自分のサーバーを選ぶ
    - 運用のためのチャンネル（例 `#サーバー管理`）を作り、自分とボットだけが見られるようにしておくと安心
 4. **ID を調べる**: Discord の「設定」→「詳細設定」→「開発者モード」をオン → サーバーのアイコン・自分の名前・チャンネルを右クリック →「ID をコピー」
-5. **このボットのフォルダの .env に書く**（プロジェクトの .env とは別）
+5. **このボットのフォルダの .env に書く**（プロジェクトの .env とは別）。`cp .env.example .env`（Windows は `copy .env.example .env`）で作って、次の 4 つを埋める
 
    ```
    DISCORD_BOT_TOKEN=（2 のトークン）
