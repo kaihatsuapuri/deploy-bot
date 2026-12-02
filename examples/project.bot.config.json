@@ -1,0 +1,66 @@
+{
+  "name": "My App",
+  "healthUrl": "${APP_URL}/health",
+  "watchMinutes": 5,
+  "commands": [
+    {
+      "name": "status",
+      "description": "動いているか（docker compose ps）",
+      "title": "状態",
+      "run": ["docker", "compose", "ps"],
+      "quiet": true,
+      "limit": 2
+    },
+    {
+      "name": "update",
+      "description": "GitHub から最新を取ってきて、作り直して起動する",
+      "title": "更新",
+      "run": [
+        ["git", "pull", "--ff-only"],
+        ["docker", "compose", "up", "-d", "--build", "--remove-orphans"]
+      ],
+      "role": "update",
+      "confirm": true,
+      "write": true,
+      "limit": 30
+    },
+    {
+      "name": "start",
+      "description": "起動する",
+      "title": "起動",
+      "run": ["docker", "compose", "up", "-d"],
+      "role": "start",
+      "write": true,
+      "limit": 15
+    },
+    {
+      "name": "stop",
+      "description": "止める（データは消えない）",
+      "title": "停止",
+      "run": ["docker", "compose", "stop"],
+      "role": "stop",
+      "confirm": true,
+      "write": true,
+      "limit": 5
+    },
+    {
+      "name": "logs",
+      "description": "ログを見る（自分にだけ表示）",
+      "title": "ログ",
+      "run": ["docker", "compose", "logs", "--no-color", "--tail", "200", "--since"],
+      "args": ["{since}"],
+      "quiet": true,
+      "limit": 2,
+      "options": [
+        {
+          "name": "since",
+          "description": "どれくらい前から（30m・2h・1d など）",
+          "maxLength": 4,
+          "pattern": "^\\d{1,3}[mhd]$",
+          "error": "30m・2h・1d のように書いてください",
+          "default": "30m"
+        }
+      ]
+    }
+  ]
+}

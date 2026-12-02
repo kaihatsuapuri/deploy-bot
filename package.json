@@ -1,0 +1,16 @@
+{
+  "name": "deploy-bot",
+  "private": true,
+  "description": "Discord から、いくつものプロジェクトの更新・起動・停止などを動かすボット（README.md）",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "14.27.0"
+  },
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

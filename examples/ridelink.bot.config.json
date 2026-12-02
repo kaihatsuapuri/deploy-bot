@@ -1,0 +1,562 @@
+{
+  "name": "Ride Link",
+  "healthUrl": "${APP_URL}/api/health",
+  "watchMinutes": 5,
+  "scripts": "scripts",
+  "env": {
+    "RIDELINK_BOT": "1"
+  },
+  "commands": [
+    {
+      "name": "status",
+      "description": "サーバーの状態（動いているか）を見る",
+      "title": "状態",
+      "script": "ps",
+      "quiet": true,
+      "limit": 2
+    },
+    {
+      "name": "start",
+      "description": "アプリを起動する（止まっているとき・調子が悪いとき）",
+      "title": "起動（作り直して起動）",
+      "script": "up",
+      "role": "start",
+      "write": true,
+      "limit": 20
+    },
+    {
+      "name": "update",
+      "description": "GitHub から最新を取ってきて、作り直して起動する",
+      "title": "更新（GitHub から最新を取って起動）",
+      "script": "update",
+      "winArgs": ["nopause"],
+      "role": "update",
+      "confirm": true,
+      "write": true,
+      "limit": 30
+    },
+    {
+      "name": "stop",
+      "description": "アプリを止める（データは消えない）",
+      "title": "停止",
+      "script": "down",
+      "role": "stop",
+      "confirm": true,
+      "write": true,
+      "limit": 5
+    },
+    {
+      "name": "backup",
+      "description": "データベースのバックアップを取る",
+      "title": "バックアップ",
+      "script": "backup",
+      "winArgs": ["nopause"],
+      "write": true,
+      "limit": 20
+    },
+    {
+      "name": "migrate",
+      "description": "データベースを最新の形にする（ふだんは起動のときに自動）",
+      "title": "データベースの更新",
+      "script": "migrate",
+      "confirm": true,
+      "write": true,
+      "limit": 10
+    },
+    {
+      "name": "logs",
+      "description": "ログを見る（自分にだけ表示）",
+      "title": "ログ",
+      "script": "logs",
+      "quiet": true,
+      "limit": 2,
+      "options": [
+        {
+          "name": "service",
+          "description": "どれのログか（ふつうは app）",
+          "choices": [
+            {
+              "name": "app",
+              "value": "app"
+            },
+            {
+              "name": "db",
+              "value": "db"
+            },
+            {
+              "name": "web",
+              "value": "web"
+            },
+            {
+              "name": "tunnel",
+              "value": "tunnel"
+            }
+          ],
+          "default": "app"
+        },
+        {
+          "name": "since",
+          "description": "どれくらい前から（30m・2h・1d など。ふつうは 30m）",
+          "maxLength": 4,
+          "pattern": "^\\d{1,3}[mhd]$",
+          "error": "since は 30m・2h・1d のように書いてください",
+          "default": "30m"
+        }
+      ],
+      "args": ["{service}", "{since}"]
+    },
+    {
+      "name": "mailtest",
+      "description": "メールが送れるか、1通だけ送って試す",
+      "title": "メールの送信テスト",
+      "script": "mailtest",
+      "quiet": true,
+      "limit": 2,
+      "options": [
+        {
+          "name": "to",
+          "description": "送り先のメールアドレス",
+          "required": true,
+          "maxLength": 120,
+          "pattern": "^[^\\s@\"'`;&|<>$]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+          "error": "メールアドレスの形ではありません"
+        }
+      ],
+      "args": ["{to}"]
+    },
+    {
+      "name": "tunnel",
+      "description": "ネットに公開して起動する（Cloudflare Tunnel）",
+      "title": "公開して起動（Cloudflare Tunnel）",
+      "script": "tunnel",
+      "write": true,
+      "limit": 15
+    },
+    {
+      "name": "monitor",
+      "description": "見守り用のページ（Grafana）を起動・停止する",
+      "title": "見守り用のページ（Grafana）",
+      "script": "monitor",
+      "write": true,
+      "limit": 15,
+      "options": [
+        {
+          "name": "action",
+          "description": "起動か停止か",
+          "required": true,
+          "choices": [
+            {
+              "name": "起動",
+              "value": "on"
+            },
+            {
+              "name": "停止",
+              "value": "stop"
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "value": "stop",
+          "when": {
+            "action": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "name": "places",
+      "description": "ナビの場所検索のデータを取り込む（30分〜1時間）",
+      "title": "場所検索のデータの取り込み",
+      "script": "places",
+      "confirm": true,
+      "write": true,
+      "limit": 120
+    },
+    {
+      "name": "voice",
+      "description": "音声案内の音声ファイルを VOICEVOX で作る",
+      "title": "音声案内の音声ファイル作り",
+      "script": "voice",
+      "confirm": true,
+      "write": true,
+      "limit": 60,
+      "options": [
+        {
+          "name": "speakers",
+          "description": "話者の番号（空白区切り。空ならずんだもん。例: 3 2 8）",
+          "maxLength": 40,
+          "pattern": "^\\d{1,3}(\\s+\\d{1,3}){0,9}$",
+          "error": "話者は番号を空白で区切って書いてください（例: 3 2 8）"
+        }
+      ],
+      "args": ["{speakers...}"]
+    },
+    {
+      "name": "schedule",
+      "description": "自動のバックアップ・場所検索の更新の予定",
+      "title": "自動の予定",
+      "script": "{what}-schedule",
+      "write": true,
+      "limit": 90,
+      "options": [
+        {
+          "name": "what",
+          "description": "どの予定か",
+          "required": true,
+          "choices": [
+            {
+              "name": "毎日のバックアップ",
+              "value": "backup"
+            },
+            {
+              "name": "場所検索のデータ",
+              "value": "places"
+            }
+          ]
+        },
+        {
+          "name": "action",
+          "description": "すること",
+          "required": true,
+          "choices": [
+            {
+              "name": "状態を見る",
+              "value": "status"
+            },
+            {
+              "name": "登録する",
+              "value": "on"
+            },
+            {
+              "name": "やめる",
+              "value": "off"
+            },
+            {
+              "name": "今すぐ1回",
+              "value": "now"
+            }
+          ]
+        },
+        {
+          "name": "freq",
+          "description": "場所検索の頻度（登録するとき）",
+          "choices": [
+            {
+              "name": "毎週",
+              "value": "weekly"
+            },
+            {
+              "name": "毎日",
+              "value": "daily"
+            }
+          ]
+        },
+        {
+          "name": "time",
+          "description": "時刻（登録するとき。例 4:15）",
+          "maxLength": 5,
+          "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d$",
+          "error": "時刻は 4:15 のように書いてください"
+        }
+      ],
+      "args": [
+        "{action}",
+        {
+          "value": "{freq}",
+          "when": {
+            "what": "places",
+            "action": "on"
+          }
+        },
+        {
+          "value": "{time}",
+          "when": {
+            "action": "on"
+          }
+        }
+      ]
+    },
+    {
+      "name": "user",
+      "description": "ユーザーの操作（BAN・制限・警告など。削除と管理者の切り替えはできない）",
+      "script": "user",
+      "write": true,
+      "limit": 2,
+      "button": "実行する",
+      "requireEnv": ["BOT_ADMIN"],
+      "subcommands": [
+        {
+          "name": "info",
+          "description": "くわしく見る",
+          "title": "@{id}: くわしく見る",
+          "quiet": true,
+          "requireEnv": [],
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            }
+          ],
+          "args": ["info", "{id}"]
+        },
+        {
+          "name": "ban",
+          "description": "利用停止（ログインできなくなる）。hours を付けると凍結（たったら自動で解除）",
+          "title": "@{id}: {hours?$時間の凍結|利用停止（無期限）}",
+          "confirm": true,
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            },
+            {
+              "name": "reason",
+              "description": "理由（記録に残る。利用制限・警告は本人にも届く）",
+              "required": true,
+              "maxLength": 200
+            },
+            {
+              "name": "hours",
+              "description": "凍結する時間（空なら無期限）",
+              "type": "integer",
+              "min": 1,
+              "max": 8760
+            }
+          ],
+          "args": [
+            "ban",
+            "{id}",
+            "{hours?$|0}",
+            {
+              "value": "（{@user}）{reason}",
+              "encode": "base64url"
+            },
+            "--b64",
+            "--by",
+            "{env.BOT_ADMIN}"
+          ]
+        },
+        {
+          "name": "unban",
+          "description": "利用停止を解除",
+          "title": "@{id}: 利用停止の解除",
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            },
+            {
+              "name": "reason",
+              "description": "理由（記録に残る）",
+              "maxLength": 200
+            }
+          ],
+          "args": [
+            "unban",
+            "{id}",
+            {
+              "value": "（{@user}）{reason}",
+              "encode": "base64url"
+            },
+            "--b64",
+            "--by",
+            "{env.BOT_ADMIN}"
+          ]
+        },
+        {
+          "name": "suspend",
+          "description": "利用制限（見るだけになる）",
+          "title": "@{id}: {hours}時間の利用制限",
+          "confirm": true,
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            },
+            {
+              "name": "hours",
+              "description": "時間（1〜2160）",
+              "type": "integer",
+              "required": true,
+              "min": 1,
+              "max": 2160
+            },
+            {
+              "name": "reason",
+              "description": "理由（記録に残る。利用制限・警告は本人にも届く）",
+              "required": true,
+              "maxLength": 200
+            }
+          ],
+          "args": [
+            "suspend",
+            "{id}",
+            "{hours}",
+            {
+              "value": "（{@user}）{reason}",
+              "encode": "base64url"
+            },
+            "--b64",
+            "--by",
+            "{env.BOT_ADMIN}"
+          ]
+        },
+        {
+          "name": "unsuspend",
+          "description": "利用制限を解除",
+          "title": "@{id}: 利用制限の解除",
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            },
+            {
+              "name": "reason",
+              "description": "理由（記録に残る）",
+              "maxLength": 200
+            }
+          ],
+          "args": [
+            "unsuspend",
+            "{id}",
+            {
+              "value": "（{@user}）{reason}",
+              "encode": "base64url"
+            },
+            "--b64",
+            "--by",
+            "{env.BOT_ADMIN}"
+          ]
+        },
+        {
+          "name": "warn",
+          "description": "警告（本人に通知・ペナルティの点数を足す）",
+          "title": "@{id}: 警告",
+          "confirm": true,
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            },
+            {
+              "name": "reason",
+              "description": "理由（記録に残る。利用制限・警告は本人にも届く）",
+              "required": true,
+              "maxLength": 200
+            },
+            {
+              "name": "points",
+              "description": "足す点数（0〜10。空なら1）",
+              "type": "integer",
+              "min": 0,
+              "max": 10,
+              "default": 1
+            }
+          ],
+          "args": [
+            "warn",
+            "{id}",
+            "{points}",
+            {
+              "value": "（{@user}）{reason}",
+              "encode": "base64url"
+            },
+            "--b64",
+            "--by",
+            "{env.BOT_ADMIN}"
+          ]
+        },
+        {
+          "name": "penalty",
+          "description": "ペナルティの点数を直接変える（0 に戻すなど）",
+          "title": "@{id}: ペナルティを{points}点に",
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            },
+            {
+              "name": "points",
+              "description": "点数（0〜99）",
+              "type": "integer",
+              "required": true,
+              "min": 0,
+              "max": 99
+            },
+            {
+              "name": "reason",
+              "description": "理由（記録に残る）",
+              "maxLength": 200
+            }
+          ],
+          "args": [
+            "penalty",
+            "{id}",
+            "{points}",
+            {
+              "value": "（{@user}）{reason}",
+              "encode": "base64url"
+            },
+            "--b64",
+            "--by",
+            "{env.BOT_ADMIN}"
+          ]
+        },
+        {
+          "name": "verify",
+          "description": "メールの確認を代わりに済ませる（確認メールが届かないとき）",
+          "title": "@{id}: メールの確認を代わりに済ませる",
+          "options": [
+            {
+              "name": "id",
+              "description": "ユーザーの ID（プロフィールの @ のあと）",
+              "required": true,
+              "maxLength": 41,
+              "strip": "^[@＠]",
+              "pattern": "^[A-Za-z0-9_]{1,40}$",
+              "error": "ID はプロフィールの @ のあとの英数字です"
+            }
+          ],
+          "args": ["verify", "{id}", "--by", "{env.BOT_ADMIN}"]
+        }
+      ]
+    }
+  ]
+}
