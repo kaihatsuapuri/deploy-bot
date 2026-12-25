@@ -144,7 +144,7 @@ Wants=network-online.target
 User=you
 WorkingDirectory=/home/you/deploy-bot
 ExecStart=/usr/bin/bash start.sh
-Restart=always
+Restart=on-failure
 RestartSec=30
 
 [Install]
@@ -152,7 +152,7 @@ WantedBy=multi-user.target
 ```
 
 `sudo systemctl daemon-reload && sudo systemctl enable --now deploy-bot` → ログは `journalctl -u deploy-bot -f`
-（systemd で動かすときは `./start.sh start` は使わない。`User` のユーザーが `docker` を使えるように `sudo usermod -aG docker <ユーザー>`）
+（`Restart=on-failure` は、落ちたときだけ起動し直す。設定のまちがいで止まったときは起動し直さない。systemd で動かすときは `./start.sh start` は使わない。`User` のユーザーが `docker` を使えるように `sudo usermod -aG docker <ユーザー>`）
 
 **Windows**: 「タスク スケジューラ」→「タスクの作成」→ トリガー「ログオン時」、操作「プログラムの開始」で `start.bat`、開始（作業フォルダー）にこのボットのフォルダ
 
