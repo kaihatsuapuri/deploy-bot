@@ -26,6 +26,10 @@ import { helpLines, loadProjects, prepare, slashCommands } from './commands.mjs'
 const BOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WIN = process.platform === 'win32';
 const RESTART = 75; // この番号で終わると、start.sh / start.bat がボットを起動し直す
+const now = () => new Date().toLocaleString('sv-SE'); // ログに付ける時刻（2026-12-25 21:13:27）
+// エラーは落ちずに、ボットのチャンネルで知らせる（Node.js は、受け止めていない失敗があると止まるので、ここで受け止める）
+process.on('unhandledRejection', e => report('エラーが出ました（ボットは動き続けます）', e));
+process.on('uncaughtException', e => report('思わぬエラーが出ました（ボットは動き続けます）', e));
 
 // ===== 設定 =====
 // .env を読む（KEY=値。# からはコメント）
@@ -42,9 +46,20 @@ const readEnv = f => {
   }
   return o;
 };
-const fail = msg => {
+// 設定のまちがい: ログに出し、トークンとチャンネルがわかればそのチャンネルでも知らせてから止まる
+// （設定がまちがっているのに起動し直し続けないように、0 で終わる）
+const fail = async msg => {
   console.error(msg);
-  process.exit(0); // 設定がまちがっているのに起動し直し続けないように、0 で終わる
+  const token = env?.DISCORD_BOT_TOKEN,
+    ch = env?.DISCORD_CHANNEL_ID;
+  if (token && ch)
+    await new REST()
+      .setToken(token)
+      .post(Routes.channelMessages(ch), {
+        body: { content: `🛑 ボットを起動できません: ${msg}\n直したら、もう一度 ./start.sh で起動してください` }
+      })
+      .catch(() => {});
+  process.exit(0);
 };
 // ボットの .env（ボットのフォルダ。環境変数にあればそちらが優先）: Discord のトークンなど
 const env = { ...readEnv(path.join(BOT_DIR, '.env')), ...process.env };
@@ -63,7 +78,7 @@ for (const [k, v] of [
   ['DISCORD_GUILD_ID', GUILD],
   OPEN ? ['DISCORD_CHANNEL_ID（DISCORD_ALLOW=channel のとき）', CHANNEL] : ['DISCORD_ADMIN_IDS', ADMINS.size]
 ])
-  if (!v) fail(`.env に ${k} がありません（README.md を見てください）`);
+  if (!v) await fail(`.env に ${k} がありません（README.md を見てください）`);
 
 // ボットの設定: BOT_CONFIG（なければボットのフォルダの bot.config.json）
 const CONFIG_FILE = path.resolve(BOT_DIR, env.BOT_CONFIG || 'bot.config.json');
@@ -88,12 +103,12 @@ try {
     readJson(path.resolve(home(p.path), p.config || 'bot.config.json'))
   );
 } catch (e) {
-  fail(`設定: ${e.message}（README.md）`);
+  await fail(`設定: ${e.message}（README.md）`);
 }
 // プロジェクトごとに、動かすときに使うもの
 for (const p of PROJECTS.values()) {
   p.root = path.resolve(home(p.path));
-  if (!existsSync(p.root)) fail(`設定: ${p.id} の path（${p.root}）がありません`);
+  if (!existsSync(p.root)) await fail(`設定: ${p.id} の path（${p.root}）がありません`);
   p.env = readEnv(path.join(p.root, '.env')); // {env.名前}・${名前} で使う（ボットの .env とは別）
   p.health = healthUrl(fromEnv(p.cfg.healthUrl, p.env));
   p.watchMin = p.cfg.watchMinutes ?? 5;
@@ -110,7 +125,7 @@ let slash;
 try {
   slash = await slashCommands(PROJECTS, OPEN);
 } catch (e) {
-  fail(`設定を Discord のコマンドにできません: ${e.message}`);
+  await fail(`設定を Discord のコマンドにできません: ${e.message}`);
 }
 
 // ===== 動かす（シェルは通さない。引数は設定で決めたものだけ） =====
@@ -290,6 +305,29 @@ const result = (title, { code, out }, extra = '') => {
 // ===== Discord =====
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const pending = new Map(); // 確認待ち: id → { project, job, args, user, exp }
+// エラーを、ボットのチャンネルで知らせる（同じ知らせは1分に1回まで）
+const told = new Map();
+function report(what, e) {
+  const m = String(e?.stack || e?.message || e)
+    .split('\n')
+    .slice(0, 4)
+    .join('\n');
+  console.error(`[${now()}] ${what}:`, m);
+  try {
+    const key = what + (e?.message || e);
+    if (Date.now() - (told.get(key) || 0) < 60e3) return;
+    told.set(key, Date.now());
+    if (client.isReady())
+      say(
+        CHANNEL || [...PROJECTS.values()].find(p => p.channel)?.channel,
+        `⚠️ ${what}\n\`\`\`\n${clean(m)
+          .slice(0, 1500)
+          .replace(/\`\`\`/g, "'''")}\n\`\`\``
+      );
+  } catch {
+    // 起動のとちゅう（まだ Discord につながっていない）は、ログだけ
+  }
+}
 const say = async (channel, content) => {
   if (!channel) return;
   try {
@@ -314,16 +352,30 @@ const allowed = (i, p) => {
 };
 
 client.once(Events.ClientReady, async c => {
-  console.log(`ログインしました: ${c.user.tag}（プロジェクト: ${[...PROJECTS.keys()].join('・')}）`);
-  await new REST().setToken(TOKEN).put(Routes.applicationGuildCommands(c.application.id, GUILD), {
-    body: slash
-  });
-  console.log('コマンドを登録しました');
+  console.log(`[${now()}] ログインしました: ${c.user.tag}（プロジェクト: ${[...PROJECTS.keys()].join('・')}）`);
+  try {
+    await new REST().setToken(TOKEN).put(Routes.applicationGuildCommands(c.application.id, GUILD), {
+      body: slash
+    });
+    console.log('コマンドを登録しました');
+  } catch (e) {
+    // DISCORD_GUILD_ID がちがう・ネットが一時的に切れた など。前に登録したコマンドはそのまま使えることが多いので、知らせて続ける
+    report(
+      'Discord にコマンドを登録できませんでした（DISCORD_GUILD_ID と、ボットをサーバーに入れたかを確かめてください）',
+      e
+    );
+  }
   const ver = (await git(BOT_DIR, 'rev-parse', '--short', 'HEAD')) || '?';
+  // start.sh / start.bat が、前に落ちたときの番号を BOT_LAST_EXIT で渡す（0 と 75 はふつうの終わり方）
+  const last = process.env.BOT_LAST_EXIT || '';
+  const crashed =
+    last && last !== '0' && last !== String(RESTART)
+      ? `⚠️ ボットが止まっていた（終了コード ${last}）ので、起動し直しました。わけはボットのログ（./start.sh log）にあります\n`
+      : '';
   for (const ch of channelsOf(null))
     await say(
       ch,
-      `🤖 ボットが起動しました（${ver}）。受けもち: ${[...PROJECTS.values()]
+      `${crashed}🤖 ボットが起動しました（${ver}）。受けもち: ${[...PROJECTS.values()]
         .filter(p => p.channel === ch || ch === CHANNEL)
         .map(p => `/${p.id}`)
         .join('・')}。/help でできることを見られます`
@@ -380,7 +432,13 @@ async function doJob(i, p, job, args, deferred) {
         (!h ? '' : h.ok ? '（アプリの返事: OK）' : `（アプリの返事がまだありません: ${h.msg}。少し待って /health）`);
     }
     const msg = result(job.title, r, extra);
-    await i.editReply(msg).catch(() => i.channel?.send(msg)); // 15分を超えると返事を直せないので、ふつうに送る
+    // 15分を超えると返事を直せないので、ふつうに送る
+    await i.editReply(msg).catch(() =>
+      client.channels
+        .fetch(i.channelId)
+        .then(ch => ch.send(msg))
+        .catch(e => console.error(`[${now()}] 結果を送れませんでした:`, e.message))
+    );
     // 更新でプロジェクトの設定（コマンド）が変わったら、ボットを起動し直して読みなおす
     if (
       job.role === 'update' &&
@@ -450,7 +508,7 @@ client.on(Events.InteractionCreate, async i => {
         reply: x => i.followUp(x),
         deferReply: async () => {}
       };
-      return doJob(fake, pd.project, pd.job, pd.args, true);
+      return await doJob(fake, pd.project, pd.job, pd.args, true);
     }
     const name = i.commandName;
     const bad = m => i.reply({ content: m, flags: MessageFlags.Ephemeral });
@@ -541,7 +599,7 @@ client.on(Events.InteractionCreate, async i => {
         flags: MessageFlags.Ephemeral
       });
     }
-    return doJob(i, proj, job, args, false);
+    return await doJob(i, proj, job, args, false);
   } catch (e) {
     console.error(e);
     const m = {
@@ -551,6 +609,13 @@ client.on(Events.InteractionCreate, async i => {
     (i.deferred || i.replied ? i.followUp(m) : i.reply(m)).catch(() => {});
   }
 });
+
+// つながりの失敗（ネットが切れた など）。discord.js がつなぎ直すので、ログに出すだけ（受け止めないとボットが止まる）
+client.on(Events.Error, e => report('Discord とのつながりでエラーが出ました（つなぎ直します）', e));
+client.on(Events.ShardDisconnect, e =>
+  console.error(`[${now()}] Discord から切れました（${e?.code ?? '?'}）。つなぎ直します`)
+);
+client.on(Events.ShardResume, () => console.log(`[${now()}] Discord につなぎ直しました`));
 
 client.login(TOKEN).catch(e => {
   console.error('Discord にログインできません（DISCORD_BOT_TOKEN を確かめてください）:', e.message);

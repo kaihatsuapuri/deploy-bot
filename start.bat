@@ -11,7 +11,8 @@ if not exist node_modules\.package-lock.json call npm ci --omit=dev --no-audit -
 echo [%date% %time%] ボットを起動します
 node index.mjs
 if %errorlevel%==0 goto :end
-if %errorlevel%==75 goto :loop
+if %errorlevel%==75 (set BOT_LAST_EXIT=& goto :loop)
+set BOT_LAST_EXIT=%errorlevel%
 echo ボットが止まりました（%errorlevel%）。30秒後に起動し直します
 timeout /t 30 /nobreak >nul
 goto :loop
