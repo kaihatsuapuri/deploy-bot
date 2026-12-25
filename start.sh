@@ -53,7 +53,7 @@ while :; do
     npm ci --omit=dev --no-audit --no-fund || { echo "部品を入れられませんでした。30秒後にもう一度" >&2; sleep 30; continue; }
   fi
   echo "[$(date '+%F %T')] ボットを起動します"
-  node index.mjs
+  BOT_LAST_EXIT="${code:-}" node index.mjs # 前に止まったときの番号（起動したら Discord で知らせる）
   code=$?
   [ "$code" -eq 0 ] && exit 0
   [ "$code" -eq 75 ] && continue
